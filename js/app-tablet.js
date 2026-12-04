@@ -163,6 +163,7 @@
     var mine = state.turnTeam === team, rolled = state.roll && state.roll.turnKey === state.turnKey;
     if (!chip) { chip = h('span', { class: 'turn-chip', id: 'turnChip' }); var top = $('.tab-top'); if (top) top.appendChild(chip); }
     chip.textContent = mine ? '우리 모둠 차례' : (s.teams[state.turnTeam] || {}).name + ' 차례예요';
+    if (state.lock) { chip.textContent = '🔒 구경 모드'; return; }
     if (!mine || rolled || $('#tq') || $('#drawBack')) return;
     var banner = h('div', { class: 'turn-banner', id: 'turnBanner' }, [h('h2', { text: '우리 모둠 차례예요!' })]);
     banner.style.setProperty('--tc', s.teams[team].color);

@@ -526,3 +526,6 @@ button.bv-cell:active { scale: .97; }
 .car-pop.below { translate: -50% 0; }
 .car-pop.below::after { bottom: auto; top: -10px; border-top-color: transparent; border-bottom: 10px solid #fff; border-top: 0; }
 .bv-car.zoomdown .bv-car-body { transform-origin: 50% 0; }
+
+/* 구경 모드 표시 */
+.lock-badge { position: fixed; left: 18px; bottom: 14px; z-index: 40; background: rgba(91, 70, 54, .86); color: #fff; font-family: var(--f-display); font-size: 20px; padding: 8px 20px; border-radius: 999px; pointer-events: none; box-shadow: 0 6px 16px rgba(80, 50, 30, .25); }

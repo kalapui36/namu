@@ -84,7 +84,7 @@
       positions: G.positions, leaves: G.leaves, buds: G.buds, cleared: G.cleared, grass: G.grass, rainbowN: G.rainbowN || 0,
       bloomed: G.bloomed, fairy: G.fairy, popup: popupMirror(),
       classId: C.id, avatarsVer: A.map(function (a) { return a.id.slice(0, 4) + a.team; }).join(',').length + '-' + A.length + '-' + A.filter(function (a) { return a.team >= 0; }).length,
-      carSize: C.carSize || 4, dice: !!C.dice, order: C.order, turnTeam: C.dice ? turnTeam() : null, turnKey: G.turnKey || 0, roll: G.dice || null
+      carSize: C.carSize || 4, dice: !!C.dice, order: C.order, turnTeam: C.dice ? turnTeam() : null, turnKey: G.turnKey || 0, roll: G.dice || null, lock: !!C.lock
     });
   }
 
@@ -116,7 +116,7 @@
       list.forEach(function (r) {
         if (r.ref) r.ref.delete().catch(function () {});
         if (r.ts < startedAt - 5000) return;            // 예전에 남은 요청은 무시
-        if (!C.dice || r.team !== turnTeam()) return;
+        if (!C.dice || locked() || r.team !== turnTeam()) return;
         if (G.dice && G.dice.turnKey === (G.turnKey || 0)) return;   // 한 차례에 한 번
         doRoll(r.team, r.value, r.power);
       });
@@ -128,8 +128,67 @@
     return gifts.filter(function (g) { return g.qkey !== cur; }).slice(-12);
   }
 
+  /* ---------- 구경 모드(잠금)와 선생님 비밀번호 ----------
+     구경 모드: 자동차·주사위·칸 문제·꽃 피우기를 잠그고 보기만 해요. 설정에서 켜고 꺼요.
+     설정·반 관리·새 반 만들기는 선생님 비밀번호를 넣어야 열려요 (이 탭을 닫을 때까지 한 번만). */
+  function locked() { return !!(C && C.lock); }
+  var lockToastAt = 0;
+  function lockedToast() { if (Date.now() - lockToastAt < 1500) return; lockToastAt = Date.now(); toast('🔒 지금은 구경 모드예요. 보기만 할 수 있어요.'); }
+  function renderLock() {
+    var b = $('#lockBadge');
+    if (!locked()) { if (b) b.remove(); return; }
+    if (!b) document.body.appendChild(h('div', { id: 'lockBadge', class: 'lock-badge', role: 'status', text: '🔒 구경 모드' }));
+  }
+  var PIN_HASH = '0bf6c3b38df4d111755870dd96ad49d7f990288c2d3d1812923d01fc4052bf39';
+  var PIN_KEY = 'namugil.teacher.ok';
+  async function pinOk(v) {
+    try {
+      var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('namugil:' + v));
+      return Array.from(new Uint8Array(buf)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('') === PIN_HASH;
+    } catch (e) { return false; }
+  }
+  function askPin() {
+    try { if (sessionStorage.getItem(PIN_KEY) === '1') return Promise.resolve(true); } catch (e) {}
+    return new Promise(function (done) {
+      var old = $('#pinBack'); if (old) old.remove();
+      var msg = h('p', { class: 'hint', style: 'margin:0;min-height:1.4em', text: '' });
+      var inp = h('input', { class: 'inp', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '8', 'aria-label': '선생님 비밀번호',
+        style: 'font-family:var(--f-display);font-size:36px;text-align:center;width:220px;letter-spacing:.3em' });
+      function close(ok) { back.remove(); done(ok); }
+      async function check() {
+        if (await pinOk(inp.value.trim())) { try { sessionStorage.setItem(PIN_KEY, '1'); } catch (e) {} close(true); }
+        else { msg.textContent = '비밀번호가 달라요.'; inp.value = ''; inp.focus(); }
+      }
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) check(); });
+      var back = h('div', { class: 'modal-back', id: 'pinBack' }, [h('div', { class: 'join-show', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pinTitle' }, [
+        h('h2', { id: 'pinTitle', text: '🔒 선생님 비밀번호' }),
+        h('p', { class: 'hint', style: 'margin:0', text: '설정과 반 관리는 선생님만 열 수 있어요.' }),
+        inp, msg,
+        h('div', { class: 'rowf', style: 'justify-content:center' }, [
+          h('button', { class: 'btn', type: 'button', text: '취소', onclick: function () { close(false); } }),
+          h('button', { class: 'btn primary', type: 'button', text: '열기', onclick: check })
+        ])
+      ])]);
+      back.addEventListener('click', function (e) { if (e.target === back) close(false); });
+      $('#layer').appendChild(back);
+      setTimeout(function () { inp.focus(); }, 50);
+    });
+  }
+  // 다른 컴퓨터에서 구경 모드를 켜고 끄면 이 화면에도 바로 반영
+  var unsubLock = null;
+  function watchLock() {
+    if (unsubLock) { unsubLock(); unsubLock = null; }
+    if (!syncOn || !C || !Sy.db) return;
+    var id = C.id;
+    unsubLock = Sy.db.collection('classes').doc(id).onSnapshot(function (snap) {
+      if (!C || C.id !== id || !snap.exists) return;
+      var v = !!snap.data().lock;
+      if (v !== !!C.lock) { C.lock = v; renderLock(); pushSync(); toast(v ? '🔒 구경 모드가 켜졌어요.' : '🔓 구경 모드가 꺼졌어요.'); }
+    }, function () {});
+  }
+
   /* ---------- 그리기 ---------- */
-  var board = new MT.BoardView($('#board'), { interactive: true, onCellClick: function (c) { openQuestion(c); }, onCarDrop: function (t, c) { if (G.dice && G.dice.team === t) G.dice.moved = true; carDropped(t, c); }, onCarTap: carTapped, onDiceBounce: function () { MT.sfx.dice(); } });
+  var board = new MT.BoardView($('#board'), { interactive: true, canDrag: function () { if (locked()) { lockedToast(); return false; } return true; }, onCellClick: function (c) { if (locked()) { lockedToast(); return; } openQuestion(c); }, onCarDrop: function (t, c) { if (G.dice && G.dice.team === t) G.dice.moved = true; carDropped(t, c); }, onCarTap: carTapped, onDiceBounce: function () { MT.sfx.dice(); } });
 
   function render(force) {
     if (!C) return;
@@ -654,7 +713,7 @@
     var back = h('div', { class: 'modal-back', id: 'pickBack' }, [body]);
     $('#layer').appendChild(back);
     body.appendChild(h('div', { class: 'picker-top' }, [h('h2', { id: 'pickTitle', text: createOnly ? '새 반 만들기' : '어느 반에서 수업할까요?' }),
-      h('button', { class: 'btn round icon', type: 'button', 'aria-label': '반과 문제 세트 관리', title: '반과 문제 세트 관리', html: GEAR, onclick: function () { back.remove(); openManage(); } })]));
+      h('button', { class: 'btn round icon', type: 'button', 'aria-label': '반과 문제 세트 관리', title: '반과 문제 세트 관리', html: GEAR, onclick: function () { askPin().then(function (ok) { if (ok) { back.remove(); openManage(); } }); } })]));
     body.appendChild(h('p', { class: 'hint', text: '불러오는 중이에요…' }));
     var classes = [], sets = [];
     try { classes = await Sy.listDocs('classes'); sets = await Sy.listDocs('sets'); }
@@ -681,6 +740,7 @@
     if (local && !classes.length) setSel.value = '__local';
     body.appendChild(h('div', { class: 'rowf' }, [nameIn, setSel, h('button', { class: 'btn primary', type: 'button', text: '만들기', onclick: async function () {
       var name = nameIn.value.trim(); if (!name) { toast('반 이름을 넣어 주세요.'); nameIn.focus(); return; }
+      if (!(await askPin())) return;
       this.disabled = true;
       try { var id = await createClass(name, setSel.value, classes); back.remove(); openClass(id); }
       catch (e) { console.warn(e); this.disabled = false; toast('만들지 못했어요. 인터넷과 파이어베이스 규칙을 확인해 주세요.'); }
@@ -729,6 +789,8 @@
     render(true);
     watchGifts();
     watchRolls();
+    watchLock();
+    renderLock();
     pushSync();
     showHowto();
   }
@@ -793,6 +855,9 @@
     var dc = h('input', { type: 'checkbox', id: 'diceOn', style: 'width:28px;height:28px', onchange: function (e) { C.dice = e.target.checked; G.turnIdx = 0; G.turnKey = (G.turnKey || 0) + 1; G.dice = null; saveClass(); render(true); } });
     dc.checked = !!C.dice;
     el.appendChild(h('div', { class: 'rowf' }, [dc, h('label', { for: 'diceOn', text: '프로그램 주사위 쓰기 (차례인 모둠 태블릿에서 꾹 눌러 굴려요)' })]));
+    var lk = h('input', { type: 'checkbox', id: 'lockOn', style: 'width:28px;height:28px', onchange: function (e) { C.lock = e.target.checked; saveClass(); renderLock(); toast(C.lock ? '🔒 구경 모드를 켰어요. 게임판을 보기만 할 수 있어요.' : '🔓 구경 모드를 껐어요.'); } });
+    lk.checked = !!C.lock;
+    el.appendChild(h('div', { class: 'rowf' }, [lk, h('label', { for: 'lockOn', html: '<b>🔒 구경 모드</b> — 자동차 옮기기, 주사위, 칸 문제, 꽃 피우기를 잠가요 (나무와 게임판은 그대로 보여요)' })]));
     var sx = h('input', { type: 'checkbox', id: 'sfxOn', style: 'width:28px;height:28px', onchange: function (e) { MT.sfx.set(e.target.checked); } });
     sx.checked = MT.sfx.isOn();
     el.appendChild(h('div', { class: 'rowf' }, [sx, h('label', { for: 'sfxOn', text: '효과음 켜기 (이 컴퓨터에만 적용)' })]));
@@ -1200,8 +1265,8 @@
   }
 
   /* ---------- 시작 ---------- */
-  $('#btnSettings').addEventListener('click', function () { openSettings(); });
-  $('#btnBloom').addEventListener('click', function () { if (!C) return; if (G.bloomed) { showBloom(); return; } MT.ask('우리 반 나무에 꽃을 피워 볼까?', '피울래요!', '아직이요', { fairy: true }).then(function (ok) { if (ok) bloom(); }); });
+  $('#btnSettings').addEventListener('click', function () { askPin().then(function (ok) { if (ok) openSettings(); }); });
+  $('#btnBloom').addEventListener('click', function () { if (!C) return; if (G.bloomed) { showBloom(); return; } if (locked()) { lockedToast(); return; } MT.ask('우리 반 나무에 꽃을 피워 볼까?', '피울래요!', '아직이요', { fairy: true }).then(function (ok) { if (ok) bloom(); }); });
   $('#btnJoin').addEventListener('click', function () { if (C) showJoin(); });
   $('#btnFull').addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () { toast('이 브라우저에서는 전체 화면을 쓸 수 없어요.'); }); });
   $('#btnSayFairy').addEventListener('click', function () { if (G && G.fairy) speak(G.fairy.say || G.fairy.text); });
