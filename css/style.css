@@ -529,3 +529,69 @@ button.bv-cell:active { scale: .97; }
 
 /* 구경 모드 표시 */
 .lock-badge { position: fixed; left: 18px; bottom: 14px; z-index: 40; background: rgba(91, 70, 54, .86); color: #fff; font-family: var(--f-display); font-size: 20px; padding: 8px 20px; border-radius: 999px; pointer-events: none; box-shadow: 0 6px 16px rgba(80, 50, 30, .25); }
+
+.rotate-tip { display: none; text-align: center; font-size: 14px; color: var(--ink-2); margin: 0; }
+/* ---------- 폰 화면 (세로 폭 700px 이하): 창이 찌그러지거나 화면 밖으로 나가지 않게 ---------- */
+@media (max-width: 700px) {
+  .app { padding: 10px; gap: 10px; grid-template-rows: auto auto auto auto; }
+  .board-wrap { height: min(125vw, 72dvh); }
+  .top { flex-wrap: wrap; gap: 8px; }
+  .title { font-size: 22px; gap: 6px; white-space: nowrap; }
+  .title img { width: 28px; height: 28px; }
+  .class-chip { font-size: 14px; padding: 3px 10px; }
+  .top-actions { gap: 6px; margin-left: auto; }
+  .modal-back { padding: 10px; }
+  .howto { grid-template-columns: 1fr; justify-items: center; gap: 10px; padding: 18px 16px 20px; border-radius: 28px; max-height: calc(100dvh - 20px); overflow-y: auto; }
+  .howto img { width: 96px; border-radius: 48px 48px 14px 14px; }
+  .howto > div { width: 100%; }
+  .howto li { font-size: 18px; gap: 10px; }
+  .join-show { padding: 20px 16px; border-radius: 28px; max-width: 100%; overflow-y: auto; }
+  .join-show .qr canvas, .join-show .qr img, .join-show .qr svg { max-width: 60vw; height: auto; }
+  .picker { padding: 20px 16px; border-radius: 28px; }
+  .sheet { width: 100%; height: calc(100dvh - 20px); border-radius: 24px; }
+  .sheet-head { padding: 10px 12px 8px; gap: 6px; }
+  .sheet-head h2 { font-size: 22px; }
+  .sheet-head > .btn.round { margin-left: auto; }
+  .tabs { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .tab { font-size: 16px; padding: 6px 12px; min-height: 40px; white-space: nowrap; }
+  .sheet-body { padding: 16px 14px 30px; }
+  .sheet-body h3 { font-size: 20px; }
+  .rowf { font-size: 16px; gap: 10px; }
+  .rowf > label:first-child, .rowf > span:first-child { min-width: 0; }
+  .inp, .sel, .ta { max-width: 100%; min-width: 0 !important; }
+  .qbody { padding: 20px 16px 22px; }
+  .tab-fairy { left: 10px; bottom: 10px; max-width: 78vw; }
+  .tab-fairy img { width: 44px; height: 60px; }
+  .tab-fairy .bubble { font-size: 14px; }
+  .rotate-tip { display: block; }
+}
+@media (orientation: landscape) { .rotate-tip { display: none !important; } }
+@media (max-width: 700px) {
+  .modal-back { grid-template-columns: minmax(0, 1fr); }
+  .sheet, .sheet-body, .picker, .join-show, .howto, .qcard { min-width: 0; max-width: 100%; }
+  .sheet { grid-template-columns: minmax(0, 1fr); }
+  .tabs { min-width: 0; }
+  .stepper { flex-wrap: wrap; }
+}
+/* 키가 낮은 화면(폰 가로): 창 안에서 스크롤 */
+@media (max-height: 560px) {
+  .modal-back { padding: 8px; }
+  .howto { grid-template-columns: 110px 1fr; gap: 14px; padding: 14px 18px; max-height: calc(100dvh - 16px); overflow-y: auto; align-items: start; }
+  .howto img { width: 110px; }
+  .howto h2 { font-size: 24px; margin-bottom: 6px; }
+  .howto li { font-size: 17px; }
+  .howto ol { gap: 6px; margin-bottom: 10px; }
+  .join-show, .picker, .qcard { max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .sheet { height: calc(100dvh - 16px); }
+  .join-show { padding: 14px 20px; gap: 8px; }
+  .join-show .qr canvas, .join-show .qr img, .join-show .qr svg { max-height: 46dvh; width: auto; }
+}
+/* 폰 가로: 게임판이 화면 높이를 다 쓰게 (요정·모둠 칸은 아래로 스크롤) */
+@media (max-height: 560px) and (orientation: landscape) {
+  .app { grid-template-rows: auto calc(100dvh - 76px) auto; padding: 8px 12px; gap: 8px; }
+  .title { font-size: 22px; } .title img { width: 28px; height: 28px; }
+  .tab-fairy { max-width: 46vw; }
+  .tab-fairy img { width: 40px; height: 54px; }
+  .tab-fairy .bubble { font-size: 13px; }
+}
+@media (max-width: 700px) { .qchips { padding-right: 150px; } }
